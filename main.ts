@@ -22,6 +22,33 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Embervale preflight: fail early with a clear message, and print a build summary,
+// so a local run shows exactly what is being handed in before anything is copied.
+function countFiles(dir: string): number {
+  let total = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) total += countFiles(join(dir, entry.name));
+    else if (entry.isFile()) total += 1;
+  }
+  return total;
+}
+const embervaleIndex = join(here, 'game', 'index.html');
+if (!existsSync(embervaleIndex)) {
+  console.error('Embervale: game/index.html is missing; the game entry page must exist before packaging.');
+  process.exit(1);
+}
+const embervaleShotsDir = join(here, 'screenshots');
+const embervaleShots = existsSync(embervaleShotsDir)
+  ? readdirSync(embervaleShotsDir).filter((name) => /\.(png|jpe?g)$/i.test(name)).sort()
+  : [];
+if (embervaleShots.length === 0) {
+  console.error('Embervale: screenshots/ is missing or holds no PNG/JPEG image; add 3 or 4 real screenshots first.');
+  process.exit(1);
+}
+const embervaleGameFiles = countFiles(join(here, 'game'));
+console.log(`Embervale build: ${embervaleGameFiles} game files, ${embervaleShots.length} screenshots (${embervaleShots.join(', ')})`);
+console.log(`Embervale build: cover is screenshots/${embervaleShots[0]}, output directory is ${out}`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
